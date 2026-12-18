@@ -3,6 +3,7 @@ const Event = require('../Models/Event')
 const Festival = require('../Models/Festival')
 const User = require('../Models/User')
 const { USER_ROLES, eventState, validDate, validDateTime } = require('../utils/festivalRules')
+const { expireClosedEvent, festivalTime } = require('../utils/entryService')
 const { httpError } = require('../utils/httpError')
 
 const PROFILE_ID = 'P20'
@@ -83,6 +84,16 @@ async function advanceClock(req, res, next) {
       festival.policyRevision += 1
       await festival.save({ session })
       festivalId = festival._id
+
+      // Every closing time crossed by the advance takes effect:
+      // outstanding invitations and waiting entries expire, waiting
+      // teams unlock and confirmations stand.
+      const closedEvents = await Event.find({ published: true, closing: { $lte: clock } })
+        .sort({ closing: 1, code: 1 })
+        .session(session)
+      for (const event of closedEvents) {
+        await expireClosedEvent(session, event, festivalTime(clock))
+      }
     })
 
     const festival = await Festival.findById(festivalId)

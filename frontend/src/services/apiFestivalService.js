@@ -68,6 +68,9 @@ function normalizeEvent(event) {
     capacity: Number(event.capacity),
     fee: Number(event.fee),
     registeredCount: Number(event.registeredCount || 0),
+    occupancy: Number(event.occupancy ?? event.registeredCount ?? 0),
+    vacancies: Number(event.vacancies ?? Math.max(0, Number(event.capacity) - Number(event.registeredCount || 0))),
+    queueSize: Number(event.queueSize || 0),
   }
 }
 
@@ -137,17 +140,39 @@ export const apiFestivalService = {
       users = withOrganizerUsers(events, users)
     }
 
-    let registrations = []
+    let teams = []
+    let invitationsReceived = []
+    let invitationsSent = []
+    let entries = []
+    let notices = []
+    let unreadCount = 0
+    let allowance = { confirmedCount: 0, remainingAllowance: 4, allowanceLimit: 4 }
     if (currentUser?.role === 'Participant') {
-      const response = await request('/registrations/mine')
-      registrations = (response.registrations || []).map((item) => ({
-        id: String(item.id),
-        userId: currentUser.id,
-        eventId: String(item.eventId),
-      }))
+      const [teamList, received, sent, myEntries, myNotices] = await Promise.all([
+        request('/teams/mine'),
+        request('/invitations/received'),
+        request('/invitations/sent'),
+        request('/entries/mine'),
+        request('/notices/mine'),
+      ])
+      teams = teamList.teams || []
+      invitationsReceived = received.invitations || []
+      invitationsSent = sent.invitations || []
+      entries = myEntries.entries || []
+      notices = myNotices.notices || []
+      unreadCount = myNotices.unreadCount || 0
+      allowance = {
+        confirmedCount: myEntries.confirmedCount || 0,
+        remainingAllowance: myEntries.remainingAllowance ?? 4,
+        allowanceLimit: myEntries.allowanceLimit || 4,
+      }
     }
 
-    return { festival, users, events, registrations, sessionUserId: currentUser?.id || '' }
+    return {
+      festival, users, events, teams, invitationsReceived, invitationsSent,
+      entries, notices, unreadCount, allowance,
+      sessionUserId: currentUser?.id || '',
+    }
   },
 
   async signIn(_data, email, password) {
@@ -215,10 +240,64 @@ export const apiFestivalService = {
     return this.loadState()
   },
 
-  async registerForEvent(data, _user, eventId) {
+  async formTeam(_data, _user, eventCode, name) {
+    await request('/teams', { method: 'POST', body: { eventCode, name } })
+    return this.loadState()
+  },
+
+  async inviteToTeam(_data, _user, teamId, email) {
+    await request(`/teams/${encodeURIComponent(teamId)}/invitations`, { method: 'POST', body: { email } })
+    return this.loadState()
+  },
+
+  async revokeInvitation(_data, _user, invitationId) {
+    await request(`/invitations/${encodeURIComponent(invitationId)}/revoke`, { method: 'POST' })
+    return this.loadState()
+  },
+
+  async acceptInvitation(_data, _user, invitationId) {
+    await request(`/invitations/${encodeURIComponent(invitationId)}/accept`, { method: 'POST' })
+    return this.loadState()
+  },
+
+  async declineInvitation(_data, _user, invitationId) {
+    await request(`/invitations/${encodeURIComponent(invitationId)}/decline`, { method: 'POST' })
+    return this.loadState()
+  },
+
+  async leaveTeam(_data, _user, teamId) {
+    await request(`/teams/${encodeURIComponent(teamId)}/leave`, { method: 'POST' })
+    return this.loadState()
+  },
+
+  async transferCaptaincy(_data, _user, teamId, memberId) {
+    await request(`/teams/${encodeURIComponent(teamId)}/transfer-captaincy`, { method: 'POST', body: { memberId } })
+    return this.loadState()
+  },
+
+  async requestWorkshopEntry(data, _user, eventId) {
     const event = data.events.find((item) => item.id === eventId)
     if (!event) throw new Error('Event not found in the current programme. Refresh and try again.')
-    await request(`/registrations/${encodeURIComponent(event.code)}`, { method: 'POST' })
+    await request(`/entries/workshop/${encodeURIComponent(event.code)}`, { method: 'POST' })
     return this.loadState()
+  },
+
+  async enterTeam(_data, _user, teamId) {
+    await request(`/teams/${encodeURIComponent(teamId)}/enter`, { method: 'POST' })
+    return this.loadState()
+  },
+
+  async withdrawEntry(_data, _user, entryId, reason = '') {
+    await request(`/entries/${encodeURIComponent(entryId)}/withdraw`, { method: 'POST', body: { reason } })
+    return this.loadState()
+  },
+
+  async markNoticeRead(_data, _user, noticeId) {
+    await request(`/notices/${encodeURIComponent(noticeId)}/read`, { method: 'POST' })
+    return this.loadState()
+  },
+
+  async loadClaims(_data, _user, eventCode) {
+    return request(`/events/${encodeURIComponent(eventCode)}/claims`)
   },
 }

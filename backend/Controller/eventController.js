@@ -1,4 +1,5 @@
 const mongoose = require('mongoose')
+const Entry = require('../Models/Entry')
 const Event = require('../Models/Event')
 const Festival = require('../Models/Festival')
 const User = require('../Models/User')
@@ -7,8 +8,10 @@ const { httpError } = require('../utils/httpError')
 
 const PAGE_SIZE = 6
 
-function responseEvent(event, clock) {
+function responseEvent(event, clock, stats = {}) {
   const owner = event.ownerId && typeof event.ownerId === 'object' ? event.ownerId : null
+  const occupancy = stats.occupancy ?? (event.registeredCount || 0)
+  const queueSize = stats.queueSize ?? 0
   return {
     id: String(event._id),
     code: event.code,
@@ -23,8 +26,33 @@ function responseEvent(event, clock) {
     organizerName: owner?.name || '',
     published: event.published,
     registeredCount: event.registeredCount || 0,
+    occupancy,
+    vacancies: Math.max(0, event.capacity - occupancy),
+    queueSize,
     state: eventState(event, clock),
   }
+}
+
+// Occupancy, vacancies and queue size for a set of events, from entries.
+async function entryStatsByEvent(events) {
+  const stats = new Map(events.map((event) => [String(event._id), { occupancy: 0, queueSize: 0 }]))
+  if (!events.length) return stats
+  const rows = await Entry.aggregate([
+    { $match: { eventId: { $in: events.map((event) => event._id) }, status: { $in: ['confirmed', 'waiting'] } } },
+    { $group: { _id: { eventId: '$eventId', status: '$status' }, count: { $sum: 1 } } },
+  ])
+  for (const row of rows) {
+    const item = stats.get(String(row._id.eventId))
+    if (!item) continue
+    if (row._id.status === 'confirmed') item.occupancy = row.count
+    if (row._id.status === 'waiting') item.queueSize = row.count
+  }
+  return stats
+}
+
+async function withStats(events, clock) {
+  const stats = await entryStatsByEvent(events)
+  return events.map((event) => responseEvent(event, clock, stats.get(String(event._id))))
 }
 
 function codeOrder(a, b) {
@@ -64,7 +92,7 @@ async function getCatalog(req, res, next) {
     })
 
     const count = matching.length
-    const events = matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((event) => responseEvent(event, festival.clock))
+    const events = await withStats(matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), festival.clock)
     return res.status(200).json({ events, count, page, pageSize: PAGE_SIZE, totalPages: Math.ceil(count / PAGE_SIZE), clock: festival.clock })
   } catch (error) {
     return next(error)
@@ -77,7 +105,7 @@ async function getDeadlines(req, res, next) {
     if (!festival) throw httpError(404, 'Festival has not been configured yet.')
     const events = await Event.find({ published: true, closing: { $gt: festival.clock } }).populate('ownerId', 'name').lean()
     events.sort((a, b) => a.closing.localeCompare(b.closing) || codeOrder(a, b))
-    return res.status(200).json({ events: events.slice(0, 3).map((event) => responseEvent(event, festival.clock)), clock: festival.clock })
+    return res.status(200).json({ events: await withStats(events.slice(0, 3), festival.clock), clock: festival.clock })
   } catch (error) {
     return next(error)
   }
@@ -94,7 +122,8 @@ async function getEvent(req, res, next) {
     if (!event.published && req.user?.role !== 'Admin' && String(event.ownerId?._id || event.ownerId) !== req.user?.id) {
       throw httpError(404, 'Event not found.')
     }
-    return res.status(200).json({ event: responseEvent(event, festival.clock), clock: festival.clock })
+    const [response] = await withStats([event], festival.clock)
+    return res.status(200).json({ event: response, clock: festival.clock })
   } catch (error) {
     return next(error)
   }
@@ -108,7 +137,7 @@ async function getOwnedEvents(req, res, next) {
     const events = await Event.find({ ownerId: req.user.id }).populate('ownerId', 'name').lean()
     const matching = events.filter((event) => !search || event.title.toLocaleLowerCase().includes(search) || event.code.toLocaleLowerCase().includes(search))
     matching.sort((a, b) => a.code.localeCompare(b.code, 'en', { sensitivity: 'base' }))
-    return res.status(200).json({ events: matching.map((event) => responseEvent(event, festival.clock)), count: matching.length, clock: festival.clock })
+    return res.status(200).json({ events: await withStats(matching, festival.clock), count: matching.length, clock: festival.clock })
   } catch (error) {
     return next(error)
   }
@@ -123,7 +152,7 @@ async function getAdminEvents(req, res, next) {
     const events = await Event.find().populate('ownerId', 'name').lean()
     events.sort((a, b) => a.code.localeCompare(b.code, 'en', { sensitivity: 'base' }))
     const count = events.length
-    const items = events.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((event) => responseEvent(event, festival.clock))
+    const items = await withStats(events.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), festival.clock)
     return res.status(200).json({ events: items, count, page, pageSize: PAGE_SIZE, totalPages: Math.ceil(count / PAGE_SIZE), clock: festival.clock })
   } catch (error) {
     return next(error)
@@ -173,7 +202,8 @@ async function createEvent(req, res, next) {
       currentClock = festival.clock
     })
     const event = await Event.findById(createdId).populate('ownerId', 'name').lean()
-    return res.status(201).json({ message: 'Draft event created.', event: responseEvent(event, currentClock) })
+    const [response] = await withStats([event], currentClock)
+    return res.status(201).json({ message: 'Draft event created.', event: response })
   } catch (error) {
     if (error.code === 11000) return next(httpError(409, `Event code ${req.body.code} is already in use.`))
     return next(error)
@@ -236,7 +266,8 @@ async function updateEvent(req, res, next) {
       Event.findById(updatedId).populate('ownerId', 'name').lean(),
       Festival.findOne({ profileId: 'P20' }).lean(),
     ])
-    return res.status(200).json({ message: 'Event saved.', event: responseEvent(event, festival.clock) })
+    const [response] = await withStats([event], festival.clock)
+    return res.status(200).json({ message: 'Event saved.', event: response })
   } catch (error) {
     return next(error)
   } finally {
@@ -284,7 +315,8 @@ async function setPublication(req, res, next) {
       Event.findById(changedId).populate('ownerId', 'name').lean(),
       Festival.findOne({ profileId: 'P20' }).lean(),
     ])
-    return res.status(200).json({ message: event.published ? 'Event published.' : 'Event unpublished.', event: responseEvent(event, festival.clock) })
+    const [response] = await withStats([event], festival.clock)
+    return res.status(200).json({ message: event.published ? 'Event published.' : 'Event unpublished.', event: response })
   } catch (error) {
     return next(error)
   } finally {

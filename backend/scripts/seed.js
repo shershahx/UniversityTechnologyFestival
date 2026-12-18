@@ -13,6 +13,7 @@ const requiredSeedUsers = [
   { key: 'ORGANIZER_2', role: 'Organizer', university: 'Lahore Institute of Technology', division: '' },
 ]
 const optionalJudge = { key: 'JUDGE', role: 'Judge', university: 'University Technology Festival', division: '' }
+const seedParticipant = { key: 'PARTICIPANT', role: 'Participant', university: 'University of Lahore', division: 'B' }
 
 const seedEvents = [
   { code: 'AI101', title: 'Applied AI Studio', description: 'A practical workshop on turning machine-learning ideas into reliable prototypes. Participants explore model evaluation, prompt design and responsible deployment.', format: 'Workshop', capacity: 18, fee: 2500, opening: '2027-04-12T20:00', closing: '2027-04-13T08:00', published: true, owner: 'ORGANIZER_1' },
@@ -57,11 +58,12 @@ async function seed() {
     const organizerOne = await seedUser(requiredSeedUsers[1])
     const organizerTwo = await seedUser(requiredSeedUsers[2])
     const judge = await seedUser(optionalJudge, false)
+    const participant = await seedUser(seedParticipant)
     const owners = { ORGANIZER_1: organizerOne, ORGANIZER_2: organizerTwo }
 
     await Festival.updateOne(
       { profileId: 'P20' },
-      { $setOnInsert: { title: 'University Technology Festival', firstDate: '2027-04-20', clock: '2027-04-13T00:00', datesLocked: true } },
+      { $setOnInsert: { title: 'University Technology Festival', firstDate: '2027-04-20', clock: '2027-04-14T10:00', datesLocked: true } },
       { upsert: true, runValidators: true }
     )
 
@@ -86,7 +88,7 @@ async function seed() {
       )
     }
 
-    console.log(`Festival seed complete. Admin: ${admin.email}; organizers: ${organizerOne.email}, ${organizerTwo.email}${judge ? `; judge: ${judge.email}` : ''}.`)
+    console.log(`Festival seed complete. Admin: ${admin.email}; organizers: ${organizerOne.email}, ${organizerTwo.email}; participant: ${participant.email}${judge ? `; judge: ${judge.email}` : ''}.`)
   } finally {
     const mongoose = require('mongoose')
     await mongoose.disconnect()

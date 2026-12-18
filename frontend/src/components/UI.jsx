@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
-import { eventState, formatDateTime, formatPKR } from '../data/rules'
+import { ENTRY_STATUS_LABELS, eventState, formatDateTime, formatPKR } from '../data/rules'
+import { useFestival } from '../data/AppContext'
 
 export function PageHeading({ eyebrow, title, description, action }) {
   return <div className="page-heading"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1>{description && <p className="page-description">{description}</p>}</div>{action && <div className="heading-action">{action}</div>}</div>
@@ -27,7 +28,8 @@ export function EventCard({ event, clock, organizer, compact = false }) {
     <div className="event-card-top"><span className="event-code">{event.code}</span><StateTag event={event} clock={clock} /></div>
     <h3><Link to={`/events/${event.code}`}>{event.title}</Link></h3>
     {!compact && <p className="event-description">{event.description}</p>}
-    <div className="event-meta"><span>{event.format}</span><span>{formatPKR(event.fee)}</span><span>Closes {formatDateTime(event.closing, { year: undefined })}</span></div>
+    {myEntry && <p className="entry-status-line">Your status: <EntryStatusTag status={myEntry.status} /></p>}
+    <div className="event-meta"><span>{event.format}</span><span>{formatPKR(event.fee)}</span><span>{event.vacancies ?? event.capacity} vacancies</span><span>Queue {event.queueSize ?? 0}</span><span>Closes {formatDateTime(event.closing, { year: undefined })}</span></div>
     {organizer && <p className="event-owner">Hosted by {organizer}</p>}
     <Link className="text-link" to={`/events/${event.code}`}>View event <span aria-hidden="true">→</span></Link>
   </article>
@@ -43,4 +45,8 @@ export function RestrictionPanel({ title = 'Sign in required', children }) {
 
 export function FormError({ children }) {
   return children ? <p className="form-error" role="alert">{children}</p> : null
+}
+
+export function EntryStatusTag({ status }) {
+  return <span className={`state-tag entry-status-${status}`}>{ENTRY_STATUS_LABELS[status] || status}</span>
 }

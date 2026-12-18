@@ -10,6 +10,7 @@ const {
   updateEvent,
   setPublication,
 } = require('../Controller/eventController')
+const { getEventClaims } = require('../Controller/entryController')
 const { authenticate, optionalAuthenticate } = require('../Middleware/authMiddleware')
 const authorizeRoles = require('../Middleware/roleMiddleware')
 
@@ -20,6 +21,7 @@ router.get('/mine/stats', authenticate, authorizeRoles('Organizer'), getOwnedEve
 router.get('/admin', authenticate, authorizeRoles('Admin'), getAdminEvents)
 router.get('/mine', authenticate, authorizeRoles('Organizer'), getOwnedEvents)
 router.get('/', getCatalog)
+router.get('/:code/claims', authenticate, authorizeRoles('Organizer'), getEventClaims)
 router.get('/:code', optionalAuthenticate, getEvent)
 router.post('/', authenticate, authorizeRoles('Organizer'), createEvent)
 router.put('/:code', authenticate, authorizeRoles('Organizer'), updateEvent)

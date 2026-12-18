@@ -4,6 +4,11 @@ import { AppLayout } from './components/Layout'
 import { apiFestivalService } from './services/apiFestivalService'
 import { festivalService } from './services/festivalService'
 import AdminDashboard from './pages/AdminDashboard'
+import EventClaims from './pages/EventClaims'
+import Invitations from './pages/Invitations'
+import MyEntries from './pages/MyEntries'
+import MyTeams from './pages/MyTeams'
+import Notices from './pages/Notices'
 import EventDetails from './pages/EventDetails'
 import EventManagement from './pages/EventManagement'
 import Events from './pages/Events'
@@ -30,9 +35,14 @@ export default function App() {
     <Route path="sign-in" element={<Signin />} />
     <Route path="register" element={<Register />} />
     <Route path="participant-dashboard" element={<ParticipantDashboard />} />
+    <Route path="my-teams" element={<MyTeams />} />
+    <Route path="invitations" element={<Invitations />} />
+    <Route path="my-entries" element={<MyEntries />} />
+    <Route path="notices" element={<Notices />} />
     <Route path="my-profile" element={<MyProfile />} />
     <Route path="organizer-dashboard" element={<OrganizerDashboard />} />
     <Route path="manage-events" element={<EventManagement />} />
+    <Route path="manage-events/:code/claims" element={<EventClaims />} />
     <Route path="admin-dashboard" element={<AdminDashboard />} />
     <Route path="users" element={<Users />} />
     <Route path="*" element={<NotFound />} />

@@ -336,3 +336,53 @@ h3 { margin-bottom: 10px; font-family: var(--serif); font-size: 19px; font-weigh
   .user-row { grid-template-columns: 34px minmax(0, 1fr); }
   .user-row .role-pill { grid-column: 2; width: max-content; }
 }
+
+/* Task 2: teams, invitations, entries, notices, claims */
+.nav-badge { display: inline-grid; min-width: 17px; height: 17px; margin-left: 6px; padding: 0 4px; place-items: center; border-radius: 999px; background: var(--rust); color: #fff; font-size: 9px; font-weight: 700; vertical-align: 2px; }
+.entry-status-confirmed { background: #e5eee7; color: #2f6745; }
+.entry-status-waiting { background: #f3eee0; color: #8d6d2c; }
+.entry-status-withdrawn { background: #eeeae6; color: #7b6255; }
+.entry-status-expired { background: #ecebe7; color: #686e67; }
+.entry-status-not-entered { background: #ecebe7; color: #686e67; }
+.invitation-status-pending { background: #f3eee0; color: #8d6d2c; }
+.invitation-status-accepted { background: #e5eee7; color: #2f6745; }
+.invitation-status-declined, .invitation-status-revoked { background: #eeeae6; color: #7b6255; }
+.invitation-status-expired { background: #ecebe7; color: #686e67; }
+.team-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.team-card { padding: 21px; border: 1px solid var(--line); background: var(--paper); }
+.team-card-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.team-card h3 { margin-bottom: 6px; }
+.team-meta { color: var(--ink-soft); font-size: 11px; line-height: 1.6; }
+.team-section { margin-top: 16px; padding-top: 14px; border-top: 1px solid #e9e9e2; }
+.team-section h4 { margin: 0 0 9px; color: var(--ink); font-size: 11px; font-weight: 700; }
+.roster-list { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.roster-list li { display: flex; align-items: baseline; gap: 9px; font-size: 12px; }
+.roster-list li span { color: var(--ink); font-weight: 600; }
+.roster-list li small { color: var(--muted); font-size: 10px; }
+.roster-list li .button { margin-left: auto; }
+.inline-form { display: flex; align-items: flex-end; gap: 10px; margin-top: 16px; }
+.inline-form .field { flex: 1; }
+.team-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 18px; }
+.transfer-field { min-width: 180px; }
+.record-list { border-top: 1px solid var(--line); }
+.record-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; padding: 16px 12px; border-bottom: 1px solid var(--line); background: var(--paper); }
+.record-main { display: flex; min-width: 0; flex-direction: column; gap: 5px; }
+.record-main strong { color: var(--ink); font-size: 13px; line-height: 1.5; }
+.record-main small { color: var(--muted); font-size: 10px; line-height: 1.55; }
+.record-actions { display: flex; gap: 6px; }
+.entry-row .inline-form { margin-top: 10px; }
+.blocking-note { color: #9c3828 !important; font-weight: 600; }
+.notice-row.is-unread { border-left: 3px solid var(--rust); background: #fdfbf5; }
+.notice-row.is-read .record-main strong { color: var(--ink-soft); font-weight: 500; }
+.entry-status-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; color: var(--ink-soft); font-size: 12px; }
+.claims-stats { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 760px) {
+  .team-grid { grid-template-columns: 1fr; }
+  .record-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .record-actions { grid-column: 1 / -1; }
+  .inline-form { flex-direction: column; align-items: stretch; }
+  .claims-stats { grid-template-columns: repeat(2, 1fr); }
+  .claims-stats > div { border-bottom: 1px solid var(--line); }
+  .claims-stats > div:nth-child(2) { border-right: 0; }
+  .claims-stats > div:nth-child(3), .claims-stats > div:nth-child(4) { border-bottom: 0; }
+}

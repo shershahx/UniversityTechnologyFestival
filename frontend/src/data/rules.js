@@ -75,3 +75,19 @@ export function validateEvent(event, festival, events, editingId = null) {
   if (windowError) return windowError
   return validateWorkshopLimit(event, events, editingId)
 }
+
+export function formatInstant(value) {
+  if (!value) return '—'
+  return new Intl.DateTimeFormat('en-PK', {
+    timeZone: 'Asia/Karachi', day: 'numeric', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', hour12: true,
+  }).format(new Date(value))
+}
+
+export const ENTRY_STATUS_LABELS = {
+  confirmed: 'Confirmed',
+  waiting: 'Waiting list',
+  withdrawn: 'Withdrawn',
+  expired: 'Expired',
+  'not-entered': 'Not entered',
+}
