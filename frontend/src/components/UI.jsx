@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ENTRY_STATUS_LABELS, eventState, formatDateTime, formatPKR } from '../data/rules'
-import { useFestival } from '../data/AppContext'
+
 
 export function PageHeading({ eyebrow, title, description, action }) {
   return <div className="page-heading"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1>{description && <p className="page-description">{description}</p>}</div>{action && <div className="heading-action">{action}</div>}</div>
@@ -23,7 +23,7 @@ export function StateTag({ event, clock }) {
   return <span className={`state-tag state-${state.toLowerCase()}`}>{state}</span>
 }
 
-export function EventCard({ event, clock, organizer, compact = false }) {
+export function EventCard({ event, clock, organizer, myEntry = null, compact = false }) {
   return <article className={`event-card ${compact ? 'event-card-compact' : ''}`}>
     <div className="event-card-top"><span className="event-code">{event.code}</span><StateTag event={event} clock={clock} /></div>
     <h3><Link to={`/events/${event.code}`}>{event.title}</Link></h3>
