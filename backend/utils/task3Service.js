@@ -12,19 +12,23 @@ const { refundEntitlement } = require('./financeRules')
 const { qualification, seatsRequired, sessionsOverlap } = require('./scheduleRules')
 const { criterionAverages, rankTeams } = require('./resultsRules')
 
-async function audit(session, { category, action, event, entryId = null, actor, now, before, after }) {
-  await AuditLog.create([{
+function buildAuditPayload({ category, action, event, entryId = null, actor, now, before, after }) {
+  return {
     category,
     action,
     eventId: event._id,
     eventCode: event.code,
     entryId,
     actorId: actor ? actor.id || actor._id : null,
-    actorName: actor ? actor.name : 'System',
+    actorName: actor && actor.name ? actor.name : 'System',
     at: now,
     before: before ?? null,
     after: after ?? null,
-  }], { session })
+  }
+}
+
+async function audit(session, details) {
+  await AuditLog.create([buildAuditPayload(details)], { session })
 }
 
 function responsePayment(payment) {
@@ -294,6 +298,7 @@ async function notifyMembers(session, memberIds, notice) {
 }
 
 module.exports = {
+  buildAuditPayload,
   audit,
   responsePayment,
   responseInstallment,

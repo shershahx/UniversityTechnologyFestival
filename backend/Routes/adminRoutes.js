@@ -11,10 +11,11 @@ const { auditTrace } = require('../Controller/adminController')
 const { listAppeals, ruleAppeal } = require('../Controller/resultsController')
 const { authenticate } = require('../Middleware/authMiddleware')
 const authorizeRoles = require('../Middleware/roleMiddleware')
+const { idempotency } = require('../Middleware/idempotencyMiddleware')
 
 const router = express.Router()
 
-router.use(authenticate, authorizeRoles('Admin'))
+router.use(authenticate, authorizeRoles('Admin'), idempotency)
 router.get('/payments', listPayments)
 router.post('/payments/:paymentId/verify', verifyPayment)
 router.post('/payments/:paymentId/reject', rejectPayment)

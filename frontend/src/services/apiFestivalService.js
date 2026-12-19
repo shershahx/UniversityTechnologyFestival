@@ -1,6 +1,20 @@
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api').replace(/\/$/, '')
 const TOKEN_KEY = 'utf-festival-access-token-v1'
 const SESSION_KEY = 'utf-festival-api-session-v1'
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+function createIdempotencyKey() {
+  const browserCrypto = globalThis.crypto
+  if (browserCrypto && typeof browserCrypto.randomUUID === 'function') {
+    return browserCrypto.randomUUID()
+  }
+  if (browserCrypto && typeof browserCrypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16)
+    browserCrypto.getRandomValues(bytes)
+    return `utf-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}`
+  }
+  return `utf-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`
+}
 
 function readToken() {
   try { return localStorage.getItem(TOKEN_KEY) || '' }
@@ -31,20 +45,32 @@ function storeUserId(userId) {
 }
 
 async function request(path, { method = 'GET', body, authenticated = true } = {}) {
+  const normalizedMethod = method.toUpperCase()
   const headers = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   const token = authenticated ? readToken() : ''
   if (token) headers.Authorization = `Bearer ${token}`
+  // One action/request gets one key. If the connection drops after the server
+  // commits the mutation, the bounded retry replays that same outcome instead
+  // of creating a second payment, allocation, notification, or other effect.
+  const idempotencyKey = SAFE_METHODS.has(normalizedMethod) ? '' : createIdempotencyKey()
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
+  const serializedBody = body === undefined ? undefined : JSON.stringify(body)
 
   let response
-  try {
-    response = await fetch(`${API_BASE}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-  } catch {
-    throw new Error(`Could not reach the festival API at ${API_BASE}. Check that the backend is running and VITE_API_URL is correct.`)
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      response = await fetch(`${API_BASE}${path}`, {
+        method: normalizedMethod,
+        headers,
+        body: serializedBody,
+      })
+      break
+    } catch (error) {
+      if (attempt === 1) {
+        throw new Error(`Could not reach the festival API at ${API_BASE}. Check that the backend is running and VITE_API_URL is correct.`, { cause: error })
+      }
+    }
   }
 
   const payload = await response.json().catch(() => ({}))

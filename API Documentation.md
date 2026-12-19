@@ -9,6 +9,18 @@ HTTP status. Allocation conflicts also return `conflicts`,
 `currentAllocation` and `allocationVersion`; a stale appeal ruling
 returns `currentRankingVersion`.
 
+### Idempotency
+
+Mutating authenticated requests may include an `Idempotency-Key` header (up to
+200 characters). The key is scoped to the authenticated user, HTTP method and
+route, and the request body/query is fingerprinted. A completed retry with the
+same key and identical request replays the original status and response and
+sets `Idempotency-Replayed: true`; side effects and notifications are not run
+again. Reusing a key with a different request is rejected with `409`. A
+concurrent retry while the first request is still processing also returns
+`409` and may be retried with the same key. Requests without the header retain
+the existing natural-key and version/conflict behavior.
+
 ## Auth and profile
 
 | Method | Path | Role | Purpose |

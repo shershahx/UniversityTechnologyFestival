@@ -1,6 +1,6 @@
 const mongoose = require('mongoose')
 
-const AUDIT_CATEGORIES = ['allocation', 'payment', 'cancellation', 'ruling']
+const AUDIT_CATEGORIES = ['allocation', 'payment', 'cancellation', 'ruling', 'attendance', 'judging']
 
 // Administrator trace of allocations, payments, cancellations and rulings,
 // with actor, festival time and before-and-after values. Automated actions

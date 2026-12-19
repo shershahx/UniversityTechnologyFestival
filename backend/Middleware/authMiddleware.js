@@ -11,7 +11,7 @@ async function readTokenUser(req) {
 
   const user = await User.findById(payload.sub).select('+tokenVersion').lean()
   if (!user || user.role !== payload.role || Number(user.tokenVersion || 0) !== Number(payload.ver || 0)) return null
-  return { id: String(user._id), role: user.role }
+  return { id: String(user._id), role: user.role, name: user.name }
 }
 
 async function authenticate(req, res, next) {

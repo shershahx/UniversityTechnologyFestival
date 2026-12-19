@@ -226,7 +226,7 @@ async function assignJudges(req, res, next) {
   try {
     const code = String(req.params.code).trim().toUpperCase()
     const judgeIds = Array.isArray(req.body.judgeIds) ? req.body.judgeIds.map(String) : []
-    const outcome = await withEntryTransaction(async ({ session }) => {
+    const outcome = await withEntryTransaction(async ({ session, now }) => {
       const event = await ownedEvent(session, code, req.user.id)
       if (event.format !== 'Competition') {
         throw httpError(409, 'Only competitions require judges.')
@@ -245,6 +245,7 @@ async function assignJudges(req, res, next) {
         'submissions.0': { $exists: true },
       }).session(session)
       const current = (event.judgeIds || []).map(String)
+      const before = { judgeIds: current }
       const same = current.length === 3 && judgeIds.every((id) => current.includes(id))
       if (submitted > 0 && !same) {
         throw httpError(409, 'Judge assignments are fixed once the first evaluation is submitted.')
@@ -266,6 +267,12 @@ async function assignJudges(req, res, next) {
       }
       event.judgeIds = judgeIds
       await event.save({ session })
+      await audit(session, {
+        category: 'judging', action: 'judge_assignment_changed', event,
+        actor: { id: req.user.id, name: req.user.name }, now,
+        before,
+        after: { judgeIds: judgeIds.slice() },
+      })
       return { event, repeated: false }
     })
     if (outcome.conflict) return res.status(409).json(outcome)
@@ -320,13 +327,20 @@ async function openAttendance(req, res, next) {
         throw httpError(409, 'Attendance opens after registration closes.')
       }
       if (!event.attendanceOpenedAt) {
+        const entries = await Entry.find({ eventId: event._id, status: 'confirmed' }).session(session)
+        const before = { attendanceOpenedAt: null, confirmedEntryCount: entries.length }
         event.attendanceOpenedAt = now
         await event.save({ session })
-        const entries = await Entry.find({ eventId: event._id, status: 'confirmed' }).session(session)
         for (const entry of entries) {
           entry.attendance = entry.roster.map((member) => ({ userId: member.userId, present: null }))
           await entry.save({ session })
         }
+        await audit(session, {
+          category: 'attendance', action: 'attendance_opened', event,
+          actor: { id: req.user.id, name: req.user.name }, now,
+          before,
+          after: { attendanceOpenedAt: event.attendanceOpenedAt, confirmedEntryCount: entries.length },
+        })
       }
       return attendanceView(session, event)
     })
@@ -355,7 +369,7 @@ async function saveAttendance(req, res, next) {
   try {
     const code = String(req.params.code).trim().toUpperCase()
     const decisions = Array.isArray(req.body.decisions) ? req.body.decisions : []
-    const view = await withEntryTransaction(async ({ session }) => {
+    const view = await withEntryTransaction(async ({ session, now }) => {
       const event = await ownedEvent(session, code, req.user.id)
       if (!event.attendanceOpenedAt) throw httpError(409, 'Attendance has not opened for this event.')
       if (event.attendanceFinalAt) throw httpError(409, 'Final attendance cannot be revised.')
@@ -374,7 +388,16 @@ async function saveAttendance(req, res, next) {
             throw httpError(409, 'Only members of fully settled entries may be marked present.')
           }
         }
+        const before = { userId: String(record.userId), present: record.present }
         record.present = decision.present === true
+        if (before.present !== record.present) {
+          await audit(session, {
+            category: 'attendance', action: 'attendance_member_decision', event,
+            entryId: entry._id, actor: { id: req.user.id, name: req.user.name }, now,
+            before,
+            after: { userId: String(record.userId), present: record.present },
+          })
+        }
       }
       for (const entry of entries) await entry.save({ session })
       return attendanceView(session, event)
@@ -399,8 +422,15 @@ async function finaliseAttendance(req, res, next) {
         if (undecided) {
           throw httpError(409, 'Every confirmed member must receive a present or absent decision before attendance becomes final.')
         }
+        const before = { attendanceFinalAt: null }
         event.attendanceFinalAt = now
         await event.save({ session })
+        await audit(session, {
+          category: 'attendance', action: 'attendance_finalized', event,
+          actor: { id: req.user.id, name: req.user.name }, now,
+          before,
+          after: { attendanceFinalAt: event.attendanceFinalAt },
+        })
       }
       return attendanceView(session, event)
     })
