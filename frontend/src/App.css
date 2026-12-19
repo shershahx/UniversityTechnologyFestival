@@ -409,3 +409,20 @@ h3 { margin-bottom: 10px; font-family: var(--serif); font-size: 19px; font-weigh
 .payment-actions { align-items: center; flex-wrap: wrap; }
 .payment-actions input { padding: 8px 10px; border: 1px solid var(--line); background: var(--paper); }
 .field textarea { padding: 10px 12px; border: 1px solid var(--line); background: var(--paper); font: inherit; }
+.nav-teams { margin-left: auto; padding: 7px 12px; border: 1px solid var(--line); font-weight: 700; white-space: nowrap; }
+.nav-teams.active { background: var(--forest, #244d3c); color: #fff; }
+@media (max-width: 860px) {
+  .nav-teams { margin-left: auto; }
+  .menu-toggle { margin-left: 8px; }
+}
+/* Header fit with the permanent My Teams button */
+.header-inner { gap: 20px; }
+.primary-nav { gap: 16px; }
+.nav-teams.active::after { display: none; }
+@media (max-width: 760px) {
+  .account-name { display: none; }
+  .nav-teams { padding: 6px 9px; font-size: 11px; }
+}
+@media (max-width: 560px) {
+  .brand-copy { display: none; }
+}

@@ -13,7 +13,6 @@ const baseLinks = [
 function linksForRole(role) {
   if (role === 'Participant') return [...baseLinks,
     { label: 'Dashboard', to: '/participant-dashboard' },
-    { label: 'My Teams', to: '/my-teams' },
     { label: 'Invitations', to: '/invitations' },
     { label: 'My Entries', to: '/my-entries' },
     { label: 'My Schedule', to: '/my-schedule' },
@@ -46,6 +45,7 @@ export function AppLayout() {
             <span className="brand-mark">UTF</span>
             <span className="brand-copy"><strong>University Technology Festival</strong><small>Ideas into impact · {data.festival.profileId}</small></span>
           </Link>
+          {user?.role === 'Participant' && <NavLink to="/my-teams" className={({ isActive }) => isActive ? 'nav-link nav-teams active' : 'nav-link nav-teams'}>My Teams</NavLink>}
           <button className="menu-toggle" type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>{menuOpen ? 'Close' : 'Menu'}</button>
           <nav className={`primary-nav ${menuOpen ? 'is-open' : ''}`} aria-label="Main navigation">
             {links.map((link) => <NavLink key={link.to} to={link.to} end={link.to === '/'} onClick={() => setMenuOpen(false)} className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>{link.label}{link.badge === 'unread' && data.unreadCount > 0 && <span className="nav-badge" aria-label={`${data.unreadCount} unread notices`}>{data.unreadCount}</span>}</NavLink>)}
