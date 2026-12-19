@@ -19,6 +19,7 @@ async function openCompetition(session, festival, eventId) {
   if (!event || !event.published || event.format !== 'Competition') {
     throw httpError(404, 'Published competition not found.')
   }
+  if (event.cancelledAt) throw httpError(409, 'This event has been cancelled.')
   if (eventState(event, festival.clock) !== 'Open') {
     throw httpError(409, 'Team changes are permitted only while registration for this competition is open.')
   }
@@ -51,6 +52,7 @@ async function formTeam(req, res, next) {
     const team = await withEntryTransaction(async ({ session, festival, now }) => {
       const event = await Event.findOne({ code, published: true, format: 'Competition' }).session(session)
       if (!event) throw httpError(404, 'Published competition not found.')
+      if (event.cancelledAt) throw httpError(409, 'This event has been cancelled.')
       if (eventState(event, festival.clock) !== 'Open') {
         throw httpError(409, 'Teams may be formed only while registration for this competition is open.')
       }

@@ -1,3 +1,5 @@
+const { sessionsOverlap } = require('./scheduleRules')
+
 // Pure entry, allowance and waiting-list rules for Task 2 (P20).
 // No database access here: controllers load plain records, ask these
 // functions for decisions, then persist the outcome inside a transaction.
@@ -54,6 +56,36 @@ function isEligible(entry, counts) {
   return blockingMemberIds(entry, counts).length === 0
 }
 
+// A conflict involving even one member prevents confirmation. Member
+// sessions come from confirmed entries in scheduled events.
+function hasScheduleConflict(entry, session, memberSessions) {
+  if (!session) return false
+  return entry.memberIds.some((memberId) => {
+    const sessions = memberSessions.get(String(memberId)) || []
+    return sessions.some((other) => String(other.eventId) !== String(entry.eventId)
+      && sessionsOverlap(session, other))
+  })
+}
+
+function memberSessionsFrom(events, entries) {
+  const sessionByEvent = new Map()
+  for (const event of events) {
+    if (event.allocation) sessionByEvent.set(String(event.id), event.allocation)
+  }
+  const memberSessions = new Map()
+  for (const entry of entries) {
+    if (entry.status !== 'confirmed') continue
+    const session = sessionByEvent.get(String(entry.eventId))
+    if (!session) continue
+    for (const memberId of entry.memberIds) {
+      const key = String(memberId)
+      if (!memberSessions.has(key)) memberSessions.set(key, [])
+      memberSessions.get(key).push({ ...session, eventId: entry.eventId })
+    }
+  }
+  return { sessionByEvent, memberSessions }
+}
+
 // Occupancy counts confirmed entries only; each entry occupies one place.
 function eventStats(event, entries) {
   let occupancy = 0
@@ -95,16 +127,20 @@ function planSettlement(events, entries, clock) {
   }
 
   const openEvents = events
-    .filter((event) => event.published && event.opening <= clock && clock < event.closing)
+    .filter((event) => event.published && !event.cancelledAt
+      && event.opening <= clock && clock < event.closing)
     .sort(compareSettlementEvents)
 
+  const { sessionByEvent, memberSessions } = memberSessionsFrom(events, entries)
   const promotions = []
   for (const event of openEvents) {
     const eventId = String(event.id)
     let occupancy = occupancyByEvent.get(eventId) || 0
     const queue = sortClaims(waitingByEvent.get(eventId) || [])
+    const session = sessionByEvent.get(eventId) || null
     while (occupancy < event.capacity) {
-      const next = queue.find((entry) => isEligible(entry, counts))
+      const next = queue.find((entry) => isEligible(entry, counts)
+        && !hasScheduleConflict(entry, session, memberSessions))
       if (!next) break
       queue.splice(queue.indexOf(next), 1)
       promotions.push(next)
@@ -112,6 +148,10 @@ function planSettlement(events, entries, clock) {
       for (const memberId of next.memberIds) {
         const key = String(memberId)
         counts.set(key, (counts.get(key) || 0) + 1)
+        if (session) {
+          if (!memberSessions.has(key)) memberSessions.set(key, [])
+          memberSessions.get(key).push({ ...session, eventId })
+        }
       }
     }
   }
@@ -130,6 +170,8 @@ module.exports = {
   confirmedCountFor,
   blockingMemberIds,
   isEligible,
+  hasScheduleConflict,
+  memberSessionsFrom,
   eventStats,
   compareSettlementEvents,
   planSettlement,

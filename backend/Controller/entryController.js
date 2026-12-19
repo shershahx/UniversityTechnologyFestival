@@ -9,6 +9,8 @@ const {
   TEAM_MAX_MEMBERS,
   confirmedCounts,
   blockingMemberIds,
+  hasScheduleConflict,
+  memberSessionsFrom,
   sortClaims,
 } = require('../utils/entryRules')
 const { eventState } = require('../utils/festivalRules')
@@ -21,7 +23,9 @@ const {
   entryNotices,
   entryLabel,
   applySettlement,
+  ensureInvoice,
 } = require('../utils/entryService')
+const { buildStatement, closeInvoice, audit, eligibleTeams } = require('../utils/task3Service')
 const { httpError } = require('../utils/httpError')
 
 // Decide a new entry request after settling eligible waiting claims, so
@@ -40,7 +44,7 @@ async function submitEntry({ session, festival, now, event, captain, rosterUsers
   ).length
   const vacancy = occupancy < event.capacity
 
-  const draft = { memberIds: rosterUsers.map((user) => String(user._id)) }
+  const draft = { eventId: String(event._id), memberIds: rosterUsers.map((user) => String(user._id)) }
   const blocking = blockingMemberIds(draft, counts)
   if (vacancy && blocking.length) {
     const names = rosterUsers
@@ -50,6 +54,19 @@ async function submitEntry({ session, festival, now, event, captain, rosterUsers
       409,
       `Request declined: ${names.join(', ')} ha${names.length === 1 ? 's' : 've'} reached the limit of ${MAX_CONFIRMED_ENTRIES} confirmed entries.`
     )
+  }
+  // A conflict involving even one member prevents confirmation; it does
+  // not prevent joining a full event's queue.
+  if (vacancy && event.allocation) {
+    const allEvents = await Event.find({ published: true }).session(session).lean()
+    const plainEvents = allEvents.map((item) => ({ ...item, id: String(item._id) }))
+    const plainEntries = activeEntries.map((item) => ({
+      ...item, eventId: String(item.eventId), memberIds: item.memberIds.map(String),
+    }))
+    const { memberSessions } = memberSessionsFrom(plainEvents, plainEntries)
+    if (hasScheduleConflict(draft, event.allocation, memberSessions)) {
+      throw httpError(409, 'Request declined: a member of this entry is already confirmed in an overlapping session.')
+    }
   }
 
   const status = vacancy ? 'confirmed' : 'waiting'
@@ -73,6 +90,7 @@ async function submitEntry({ session, festival, now, event, captain, rosterUsers
 
   if (status === 'confirmed') {
     await Event.updateOne({ _id: event._id }, { $inc: { registeredCount: 1 } }, { session })
+    await ensureInvoice(session, entry, event)
   }
   if (team) {
     // Confirmation or waiting-list placement locks the roster and
@@ -103,6 +121,7 @@ async function requestWorkshopEntry(req, res, next) {
     const result = await withEntryTransaction(async ({ session, festival, now }) => {
       const event = await Event.findOne({ code, published: true, format: 'Workshop' }).session(session)
       if (!event) throw httpError(404, 'Published workshop not found.')
+      if (event.cancelledAt) throw httpError(409, 'This event has been cancelled.')
       if (eventState(event, festival.clock) !== 'Open') {
         throw httpError(409, 'Entries are accepted only while registration for this workshop is open.')
       }
@@ -149,6 +168,7 @@ async function enterTeam(req, res, next) {
       }
       const event = await Event.findById(team.eventId).session(session)
       if (!event || !event.published) throw httpError(404, 'Published competition not found.')
+      if (event.cancelledAt) throw httpError(409, 'This event has been cancelled.')
       if (eventState(event, festival.clock) !== 'Open') {
         throw httpError(409, 'Entries are accepted only while registration for this competition is open.')
       }
@@ -209,6 +229,7 @@ async function withdrawEntry(req, res, next) {
       }
 
       const wasConfirmed = record.status === 'confirmed'
+      const kind = isOwner && !isEntrantOrCaptain ? 'organizer' : 'voluntary'
       record.status = 'withdrawn'
       record.withdrawnAt = now
       record.withdrawnById = req.user.id
@@ -224,6 +245,17 @@ async function withdrawEntry(req, res, next) {
       }
       if (wasConfirmed) {
         await Event.updateOne({ _id: event._id }, { $inc: { registeredCount: -1 } }, { session })
+      }
+      if (wasConfirmed) {
+        const closed = await closeInvoice(session, record, event, kind, now, { id: req.user.id, name: req.user.name })
+        if (closed) {
+          await audit(session, {
+            category: 'payment', action: 'refund_entitlement', event, entryId: record._id,
+            actor: { id: req.user.id, name: req.user.name }, now,
+            before: null,
+            after: { kind, entitlement: closed.entitlement, verifiedAmount: closed.verifiedAmount },
+          })
+        }
       }
       await notify(session, entryNotices(
         record,
@@ -253,8 +285,41 @@ async function getMyEntries(req, res, next) {
       .sort({ sequence: -1 })
       .lean()
     const confirmed = entries.filter((entry) => entry.status === 'confirmed').length
+    const eventIds = [...new Set(entries.map((entry) => String(entry.eventId)))]
+    const events = await Event.find({ _id: { $in: eventIds } }).lean()
+    const eventById = new Map(events.map((event) => [String(event._id), event]))
+    const withStatements = []
+    for (const entry of entries) {
+      const event = eventById.get(String(entry.eventId))
+      const statement = event && entry.confirmedAt
+        ? await buildStatement(null, entry, event)
+        : null
+      let standing = null
+      if (event && event.format === 'Competition' && event.attendanceFinalAt
+        && entry.status === 'confirmed') {
+        const teams = await eligibleTeams(null, event)
+        const team = teams.find((item) => String(item.entry._id) === String(entry._id))
+        if (team) {
+          standing = {
+            qualified: team.qualified,
+            exclusionReason: team.reason,
+            presentCount: team.presentCount,
+            required: team.required,
+          }
+        }
+      }
+      withStatements.push({
+        ...responseEntry(entry),
+        statement,
+        attendance: (entry.attendance || []).map((decision) => ({
+          userId: String(decision.userId),
+          present: decision.present,
+        })),
+        standing,
+      })
+    }
     return res.status(200).json({
-      entries: entries.map(responseEntry),
+      entries: withStatements,
       confirmedCount: confirmed,
       remainingAllowance: Math.max(0, MAX_CONFIRMED_ENTRIES - confirmed),
       allowanceLimit: MAX_CONFIRMED_ENTRIES,

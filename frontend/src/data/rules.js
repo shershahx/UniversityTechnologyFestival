@@ -1,6 +1,7 @@
-export const EVENT_STATES = ['Open', 'Closed', 'Upcoming']
+export const EVENT_STATES = ['Open', 'Closed', 'Upcoming', 'Cancelled']
 
 export function eventState(event, clock) {
+  if (event.cancelledAt) return 'Cancelled'
   if (!event.published) return 'Draft'
   if (clock < event.opening) return 'Upcoming'
   if (clock < event.closing) return 'Open'
@@ -26,7 +27,7 @@ export function getCatalog(events, festival, filters) {
   } else if (filters.sortBy === 'closing') {
     filtered.sort((a, b) => a.closing.localeCompare(b.closing) * (direction === 'desc' ? -1 : 1) || compareCode(a, b))
   } else {
-    const stateOrder = { Open: 0, Closed: 1, Upcoming: 2 }
+    const stateOrder = { Open: 0, Closed: 1, Upcoming: 2, Cancelled: 3, Draft: 4 }
     filtered.sort((a, b) => stateOrder[eventState(a, festival.clock)] - stateOrder[eventState(b, festival.clock)] || a.closing.localeCompare(b.closing) || compareCode(a, b))
   }
   return filtered

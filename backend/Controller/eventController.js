@@ -4,6 +4,8 @@ const Event = require('../Models/Event')
 const Festival = require('../Models/Festival')
 const User = require('../Models/User')
 const { eventState, validateEvent } = require('../utils/festivalRules')
+const { seatsRequired } = require('../utils/scheduleRules')
+const Venue = require('../Models/Venue')
 const { httpError } = require('../utils/httpError')
 
 const PAGE_SIZE = 6
@@ -30,6 +32,21 @@ function responseEvent(event, clock, stats = {}) {
     vacancies: Math.max(0, event.capacity - occupancy),
     queueSize,
     state: eventState(event, clock),
+    allocation: event.allocation
+      ? {
+        venueId: String(event.allocation.venueId),
+        venueCode: event.allocation.venueCode,
+        day: event.allocation.day,
+        start: event.allocation.start,
+        end: event.allocation.end,
+      }
+      : null,
+    allocationVersion: event.allocationVersion || 0,
+    judgeIds: (event.judgeIds || []).map(String),
+    attendanceOpenedAt: event.attendanceOpenedAt || null,
+    attendanceFinalAt: event.attendanceFinalAt || null,
+    cancelledAt: event.cancelledAt || null,
+    firstResultsPublishedAt: event.firstResultsPublishedAt || null,
   }
 }
 
@@ -87,7 +104,7 @@ async function getCatalog(req, res, next) {
     matching.sort((a, b) => {
       if (sort === 'fee') return (a.fee - b.fee) * (direction === 'desc' ? -1 : 1) || codeOrder(a, b)
       if (sort === 'closing') return a.closing.localeCompare(b.closing) * (direction === 'desc' ? -1 : 1) || codeOrder(a, b)
-      const stateOrder = { Open: 0, Closed: 1, Upcoming: 2 }
+      const stateOrder = { Open: 0, Closed: 1, Upcoming: 2, Cancelled: 3, Draft: 4 }
       return stateOrder[eventState(a, festival.clock)] - stateOrder[eventState(b, festival.clock)] || a.closing.localeCompare(b.closing) || codeOrder(a, b)
     })
 
@@ -225,6 +242,7 @@ async function updateEvent(req, res, next) {
         throw httpError(400, 'Event codes are immutable and cannot be changed.')
       }
       if (Object.hasOwn(req.body, 'published')) throw httpError(400, 'Use Publish or Unpublish to change event publication.')
+      if (current.cancelledAt) throw httpError(409, 'A cancelled event cannot be edited or reopened.')
 
       const festival = await Festival.findOne({ profileId: 'P20' }).session(session)
       if (!festival) throw httpError(409, 'The festival is not configured.')
@@ -249,6 +267,12 @@ async function updateEvent(req, res, next) {
       const allEvents = await Event.find().session(session).lean()
       const validationError = validateEvent(candidate, festival, allEvents, current._id)
       if (validationError) throw httpError(400, validationError)
+      if (current.allocation) {
+        const venue = await Venue.findById(current.allocation.venueId).session(session).lean()
+        if (venue && seatsRequired(candidate) > venue.seats) {
+          throw httpError(409, `This change would break the existing allocation: ${venue.code} has ${venue.seats} seats and the event would need ${seatsRequired(candidate)}.`)
+        }
+      }
       current.set({
         title: candidate.title,
         description: candidate.description,
@@ -285,6 +309,7 @@ async function setPublication(req, res, next) {
       const event = await Event.findOne({ code }).session(session)
       if (!event) throw httpError(404, 'Event not found.')
       if (event.ownerId.toString() !== req.user.id) throw httpError(403, 'Only the event owner can publish or unpublish this record.')
+      if (event.cancelledAt) throw httpError(409, 'A cancelled event cannot be reopened.')
 
       const festival = await Festival.findOne({ profileId: 'P20' }).session(session)
       if (!festival) throw httpError(409, 'The festival is not configured.')

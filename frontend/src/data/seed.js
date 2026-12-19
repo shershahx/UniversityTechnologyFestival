@@ -11,6 +11,8 @@ export const seedState = {
     { id: 'u-org-1', name: 'Hamza Siddiqui', email: 'hamza@utf.edu.pk', password: 'festival123', role: 'Organizer', university: 'National University of Sciences', division: '' },
     { id: 'u-org-2', name: 'Sana Malik', email: 'sana@utf.edu.pk', password: 'festival123', role: 'Organizer', university: 'Lahore Institute of Technology', division: '' },
     { id: 'u-judge', name: 'Dr. Omar Farooq', email: 'judge@utf.edu.pk', password: 'festival123', role: 'Judge', university: 'University Technology Festival', division: '' },
+    { id: 'u-judge-2', name: 'Dr. Sara Iqbal', email: 'judge2@utf.edu.pk', password: 'festival123', role: 'Judge', university: 'University Technology Festival', division: '' },
+    { id: 'u-judge-3', name: 'Prof. Bilal Ahmed', email: 'judge3@utf.edu.pk', password: 'festival123', role: 'Judge', university: 'University Technology Festival', division: '' },
     { id: 'u-participant', name: 'Maham Ali', email: 'maham@student.edu.pk', password: 'festival123', role: 'Participant', university: 'University of Lahore', division: 'B' },
   ],
   events: [

@@ -1,5 +1,9 @@
-// Entry, allowance and waiting-list rules for Task 2 (P20), mirroring
-// backend/utils/entryRules.js for the local mock service.
+// Entry, allowance, waiting-list and settlement rules, mirroring backend/utils/entryRules.js.
+import { sessionsOverlap } from './scheduleRules.js'
+
+// Pure entry, allowance and waiting-list rules for Task 2 (P20).
+// No database access here: controllers load plain records, ask these
+// functions for decisions, then persist the outcome inside a transaction.
 
 export const MAX_CONFIRMED_ENTRIES = 4
 export const TEAM_MIN_MEMBERS = 3
@@ -12,6 +16,8 @@ export function divisionRank(division) {
   return Object.hasOwn(DIVISION_RANK, division) ? DIVISION_RANK[division] : 3
 }
 
+// Waiting priority: division first, then earlier submission. The sequence is
+// monotonic, so earlier requests win even when recorded in the same minute.
 export function compareClaims(a, b) {
   return divisionRank(a.division) - divisionRank(b.division) || a.sequence - b.sequence
 }
@@ -20,6 +26,9 @@ export function sortClaims(entries) {
   return [...entries].sort(compareClaims)
 }
 
+// Confirmed-entry count per participant, across the whole festival,
+// including events whose registration has closed. A team confirmation
+// counts toward every member's allowance.
 export function confirmedCounts(entries) {
   const counts = new Map()
   for (const entry of entries) {
@@ -36,6 +45,8 @@ export function confirmedCountFor(counts, userId) {
   return counts.get(String(userId)) || 0
 }
 
+// Members of an entry who have reached the confirmed-entry limit and so
+// block its confirmation.
 export function blockingMemberIds(entry, counts) {
   return entry.memberIds
     .map(String)
@@ -46,6 +57,37 @@ export function isEligible(entry, counts) {
   return blockingMemberIds(entry, counts).length === 0
 }
 
+// A conflict involving even one member prevents confirmation. Member
+// sessions come from confirmed entries in scheduled events.
+export function hasScheduleConflict(entry, session, memberSessions) {
+  if (!session) return false
+  return entry.memberIds.some((memberId) => {
+    const sessions = memberSessions.get(String(memberId)) || []
+    return sessions.some((other) => String(other.eventId) !== String(entry.eventId)
+      && sessionsOverlap(session, other))
+  })
+}
+
+export function memberSessionsFrom(events, entries) {
+  const sessionByEvent = new Map()
+  for (const event of events) {
+    if (event.allocation) sessionByEvent.set(String(event.id), event.allocation)
+  }
+  const memberSessions = new Map()
+  for (const entry of entries) {
+    if (entry.status !== 'confirmed') continue
+    const session = sessionByEvent.get(String(entry.eventId))
+    if (!session) continue
+    for (const memberId of entry.memberIds) {
+      const key = String(memberId)
+      if (!memberSessions.has(key)) memberSessions.set(key, [])
+      memberSessions.get(key).push({ ...session, eventId: entry.eventId })
+    }
+  }
+  return { sessionByEvent, memberSessions }
+}
+
+// Occupancy counts confirmed entries only; each entry occupies one place.
 export function eventStats(event, entries) {
   let occupancy = 0
   let queueSize = 0
@@ -57,6 +99,8 @@ export function eventStats(event, entries) {
   return { occupancy, vacancies: Math.max(0, event.capacity - occupancy), queueSize }
 }
 
+// Settlement order across open events with vacancies: lowest entry fee
+// first; ties follow ascending event code, compared as text.
 export function compareSettlementEvents(a, b) {
   if (a.fee !== b.fee) return a.fee - b.fee
   if (a.code < b.code) return -1
@@ -64,6 +108,11 @@ export function compareSettlementEvents(a, b) {
   return 0
 }
 
+// Plan promotions for every open event with vacancies, without displacing
+// existing confirmations. Blocked entries keep their queue position and are
+// skipped; later eligible entries may be promoted past them. Promoting an
+// entry consumes allowance, so eligibility is re-checked after each one.
+// Returns the waiting entries to promote, in the order they are settled.
 export function planSettlement(events, entries, clock) {
   const counts = confirmedCounts(entries)
   const waitingByEvent = new Map()
@@ -79,16 +128,20 @@ export function planSettlement(events, entries, clock) {
   }
 
   const openEvents = events
-    .filter((event) => event.published && event.opening <= clock && clock < event.closing)
+    .filter((event) => event.published && !event.cancelledAt
+      && event.opening <= clock && clock < event.closing)
     .sort(compareSettlementEvents)
 
+  const { sessionByEvent, memberSessions } = memberSessionsFrom(events, entries)
   const promotions = []
   for (const event of openEvents) {
     const eventId = String(event.id)
     let occupancy = occupancyByEvent.get(eventId) || 0
     const queue = sortClaims(waitingByEvent.get(eventId) || [])
+    const session = sessionByEvent.get(eventId) || null
     while (occupancy < event.capacity) {
-      const next = queue.find((entry) => isEligible(entry, counts))
+      const next = queue.find((entry) => isEligible(entry, counts)
+        && !hasScheduleConflict(entry, session, memberSessions))
       if (!next) break
       queue.splice(queue.indexOf(next), 1)
       promotions.push(next)
@@ -96,8 +149,13 @@ export function planSettlement(events, entries, clock) {
       for (const memberId of next.memberIds) {
         const key = String(memberId)
         counts.set(key, (counts.get(key) || 0) + 1)
+        if (session) {
+          if (!memberSessions.has(key)) memberSessions.set(key, [])
+          memberSessions.get(key).push({ ...session, eventId })
+        }
       }
     }
   }
   return promotions
 }
+

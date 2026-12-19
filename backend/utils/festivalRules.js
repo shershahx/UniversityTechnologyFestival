@@ -21,6 +21,7 @@ function validDateTime(value) {
 }
 
 function eventState(event, clock) {
+  if (event.cancelledAt) return 'Cancelled'
   if (!event.published) return 'Draft'
   if (clock < event.opening) return 'Upcoming'
   if (clock < event.closing) return 'Open'

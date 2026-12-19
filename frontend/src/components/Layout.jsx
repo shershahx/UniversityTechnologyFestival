@@ -6,6 +6,8 @@ import { formatDateTime } from '../data/rules'
 const baseLinks = [
   { label: 'Home', to: '/' },
   { label: 'Events', to: '/events' },
+  { label: 'Program', to: '/program' },
+  { label: 'Results', to: '/results' },
 ]
 
 function linksForRole(role) {
@@ -14,10 +16,12 @@ function linksForRole(role) {
     { label: 'My Teams', to: '/my-teams' },
     { label: 'Invitations', to: '/invitations' },
     { label: 'My Entries', to: '/my-entries' },
+    { label: 'My Schedule', to: '/my-schedule' },
     { label: 'Notices', to: '/notices', badge: 'unread' },
     { label: 'My Profile', to: '/my-profile' }]
   if (role === 'Organizer') return [...baseLinks, { label: 'Organizer Dashboard', to: '/organizer-dashboard' }, { label: 'Manage Events', to: '/manage-events' }]
-  if (role === 'Admin') return [...baseLinks, { label: 'Admin Dashboard', to: '/admin-dashboard' }, { label: 'Users', to: '/users' }]
+  if (role === 'Admin') return [...baseLinks, { label: 'Admin Dashboard', to: '/admin-dashboard' }, { label: 'Venues', to: '/admin/venues' }, { label: 'Payments', to: '/admin/payments' }, { label: 'Appeals', to: '/admin/appeals' }, { label: 'Reports', to: '/admin/reports' }, { label: 'Users', to: '/users' }]
+  if (role === 'Judge') return [...baseLinks, { label: 'Judging', to: '/judging' }]
   return baseLinks
 }
 

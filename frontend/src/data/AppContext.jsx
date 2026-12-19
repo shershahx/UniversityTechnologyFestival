@@ -137,13 +137,129 @@ export function AppProvider({ children, service = festivalService }) {
     return service.loadClaims(data, user, eventCode)
   }, [data, service, user])
 
+  const createVenue = useCallback(async (values) => {
+    setData(await service.createVenue(data, user, values))
+  }, [data, service, user])
+
+  const updateVenue = useCallback(async (venueId, values) => {
+    setData(await service.updateVenue(data, user, venueId, values))
+  }, [data, service, user])
+
+  const loadProgram = useCallback(async () => service.loadProgram(data), [data, service])
+
+  const loadAllocation = useCallback(async (eventCode) => {
+    return service.loadAllocation(data, user, eventCode)
+  }, [data, service, user])
+
+  const allocateEvent = useCallback(async (eventCode, values) => {
+    const result = await service.allocateEvent(data, user, eventCode, values)
+    setData(result.data)
+    return result
+  }, [data, service, user])
+
+  const loadJudges = useCallback(async () => service.loadJudges(data), [data, service])
+
+  const assignJudges = useCallback(async (eventCode, judgeIds) => {
+    setData(await service.assignJudges(data, user, eventCode, judgeIds))
+  }, [data, service, user])
+
+  const loadAttendance = useCallback(async (eventCode) => {
+    return service.loadAttendance(data, user, eventCode)
+  }, [data, service, user])
+
+  const openAttendance = useCallback(async (eventCode) => {
+    const result = await service.openAttendance(data, user, eventCode)
+    setData(result.data)
+    return result.attendance
+  }, [data, service, user])
+
+  const saveAttendance = useCallback(async (eventCode, decisions) => {
+    const result = await service.saveAttendance(data, user, eventCode, decisions)
+    setData(result.data)
+    return result.attendance
+  }, [data, service, user])
+
+  const finaliseAttendance = useCallback(async (eventCode) => {
+    const result = await service.finaliseAttendance(data, user, eventCode)
+    setData(result.data)
+    return result.attendance
+  }, [data, service, user])
+
+  const submitPayment = useCallback(async (entryId, reference) => {
+    setData(await service.submitPayment(data, user, entryId, reference))
+  }, [data, service, user])
+
+  const loadPayments = useCallback(async (filters) => {
+    return service.loadPayments(data, user, filters)
+  }, [data, service, user])
+
+  const decidePayment = useCallback(async (paymentId, decision, reason) => {
+    setData(await service.decidePayment(data, user, paymentId, decision, reason))
+  }, [data, service, user])
+
+  const payRefundInstallment = useCallback(async (entryId, transactionId, amount) => {
+    setData(await service.payRefundInstallment(data, user, entryId, transactionId, amount))
+  }, [data, service, user])
+
+  const statementLookup = useCallback(async (query) => {
+    return service.statementLookup(data, user, query)
+  }, [data, service, user])
+
+  const financialReport = useCallback(async (filters) => {
+    return service.financialReport(data, user, filters)
+  }, [data, service, user])
+
+  const cancelEvent = useCallback(async (eventCode) => {
+    setData(await service.cancelEvent(data, user, eventCode))
+  }, [data, service, user])
+
+  const auditTrace = useCallback(async (filters) => {
+    return service.auditTrace(data, user, filters)
+  }, [data, service, user])
+
+  const saveDraft = useCallback(async (eventCode, entryId, scores) => {
+    setData(await service.saveDraft(data, user, eventCode, entryId, scores))
+  }, [data, service, user])
+
+  const submitEvaluation = useCallback(async (eventCode, entryId, scores) => {
+    setData(await service.submitEvaluation(data, user, eventCode, entryId, scores))
+  }, [data, service, user])
+
+  const publishResults = useCallback(async (eventCode) => {
+    const result = await service.publishResults(data, user, eventCode)
+    setData(result.data)
+    return result.publication
+  }, [data, service, user])
+
+  const loadResults = useCallback(async (eventCode, version) => {
+    return service.loadResults(data, eventCode, version)
+  }, [data, service])
+
+  const submitAppeal = useCallback(async (eventCode, criterion, grounds) => {
+    setData(await service.submitAppeal(data, user, eventCode, criterion, grounds))
+  }, [data, service, user])
+
+  const loadAppeals = useCallback(async (filters) => {
+    return service.loadAppeals(data, user, filters)
+  }, [data, service, user])
+
+  const ruleAppeal = useCallback(async (appealId, values) => {
+    setData(await service.ruleAppeal(data, user, appealId, values))
+  }, [data, service, user])
+
   const value = useMemo(() => ({
     data, user, notice, setNotice, say, signIn, signOut, registerParticipant,
     saveProfile, createEvent, saveEvent, publishEvent, saveFestival,
     advanceClock, createUser, formTeam, inviteToTeam, revokeInvitation,
     acceptInvitation, declineInvitation, leaveTeam, transferCaptaincy,
     requestWorkshopEntry, enterTeam, withdrawEntry, markNoticeRead, loadClaims,
-  }), [data, user, notice, say, signIn, signOut, registerParticipant, saveProfile, createEvent, saveEvent, publishEvent, saveFestival, advanceClock, createUser, formTeam, inviteToTeam, revokeInvitation, acceptInvitation, declineInvitation, leaveTeam, transferCaptaincy, requestWorkshopEntry, enterTeam, withdrawEntry, markNoticeRead, loadClaims])
+    createVenue, updateVenue, loadProgram, loadAllocation, allocateEvent,
+    loadJudges, assignJudges, loadAttendance, openAttendance, saveAttendance,
+    finaliseAttendance, submitPayment, loadPayments, decidePayment,
+    payRefundInstallment, statementLookup, financialReport, cancelEvent,
+    auditTrace, saveDraft, submitEvaluation, publishResults, loadResults,
+    submitAppeal, loadAppeals, ruleAppeal,
+  }), [data, user, notice, say, signIn, signOut, registerParticipant, saveProfile, createEvent, saveEvent, publishEvent, saveFestival, advanceClock, createUser, formTeam, inviteToTeam, revokeInvitation, acceptInvitation, declineInvitation, leaveTeam, transferCaptaincy, requestWorkshopEntry, enterTeam, withdrawEntry, markNoticeRead, loadClaims, createVenue, updateVenue, loadProgram, loadAllocation, allocateEvent, loadJudges, assignJudges, loadAttendance, openAttendance, saveAttendance, finaliseAttendance, submitPayment, loadPayments, decidePayment, payRefundInstallment, statementLookup, financialReport, cancelEvent, auditTrace, saveDraft, submitEvaluation, publishResults, loadResults, submitAppeal, loadAppeals, ruleAppeal])
 
   if (loading) return <main className="connection-screen"><div className="connection-card"><p className="eyebrow">University Technology Festival</p><h1>Loading the programme</h1><p>Connecting to the festival service…</p></div></main>
   if (loadError || !data) return <main className="connection-screen"><div className="connection-card"><p className="eyebrow">Festival service</p><h1>Unable to load the programme</h1><p>{loadError || 'The service did not return festival data.'}</p><button className="button button-rust" type="button" onClick={retryLoad}>Try Again</button><small>For a local-only preview, set VITE_DATA_SOURCE=mock.</small></div></main>

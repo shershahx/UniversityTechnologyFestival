@@ -7,6 +7,7 @@ const Notice = require('../Models/Notice')
 const Team = require('../Models/Team')
 const User = require('../Models/User')
 const { planSettlement } = require('./entryRules')
+const { invoiceAmounts } = require('./financeRules')
 const { httpError } = require('./httpError')
 
 const PROFILE_ID = 'P20'
@@ -152,6 +153,28 @@ function entryLabel(entry) {
     : `your entry in ${entry.eventCode}`
 }
 
+// Each confirmed entry carries one invoice, including entries confirmed
+// before the program was released: create it from the original
+// confirmation time when it does not exist yet.
+async function ensureInvoice(session, entry, event) {
+  const Invoice = require('../Models/Invoice')
+  let invoice = await Invoice.findOne({ entryId: entry._id }).session(session)
+  if (!invoice && entry.confirmedAt) {
+    const amounts = invoiceAmounts(event.fee, entry.confirmedAt, event.opening, event.closing)
+    const [created] = await Invoice.create([{
+      entryId: entry._id,
+      eventId: event._id,
+      eventCode: event.code,
+      originalFee: amounts.originalFee,
+      discount: amounts.discount,
+      charge: amounts.charge,
+      confirmedAt: entry.confirmedAt,
+    }], { session })
+    invoice = created
+  }
+  return invoice
+}
+
 // Promote eligible waiting claims into vacancies across open events,
 // lowest fee first, without displacing existing confirmations.
 async function applySettlement(session, festival, now) {
@@ -172,6 +195,8 @@ async function applySettlement(session, festival, now) {
     entry.status = 'confirmed'
     entry.confirmedAt = now
     await entry.save({ session })
+    const event = events.find((item) => String(item._id) === String(entry.eventId))
+    if (event) await ensureInvoice(session, entry, event)
     await Event.updateOne({ _id: entry.eventId }, { $inc: { registeredCount: 1 } }, { session })
     await notify(session, entryNotices(
       entry,
@@ -227,4 +252,5 @@ module.exports = {
   entryLabel,
   applySettlement,
   expireClosedEvent,
+  ensureInvoice,
 }

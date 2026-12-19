@@ -386,3 +386,26 @@ h3 { margin-bottom: 10px; font-family: var(--serif); font-size: 19px; font-weigh
   .claims-stats > div:nth-child(2) { border-right: 0; }
   .claims-stats > div:nth-child(3), .claims-stats > div:nth-child(4) { border-bottom: 0; }
 }
+
+/* Task 3: program, statements, attendance, judging, admin finance */
+.state-cancelled { background: #f3d9d2; color: #8a3520; }
+.filter-bar { display: flex; flex-wrap: wrap; gap: 14px; margin: 18px 0; }
+.filter-bar .field { min-width: 200px; }
+.statement-block { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line); background: var(--canvas, #f7f6f1); }
+.statement-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 16px; margin: 0; }
+.statement-grid dt { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
+.statement-grid dd { margin: 2px 0 0; font-weight: 600; }
+.statement-lines { margin: 10px 0 0; padding-left: 18px; font-size: 14px; }
+.statement-note { margin: 10px 0 0; font-size: 14px; }
+.inline-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 12px; }
+.inline-form label { display: grid; gap: 4px; font-size: 13px; }
+.inline-form input { padding: 8px 10px; border: 1px solid var(--line); background: var(--paper); }
+.conflict-list { margin: 0; padding-left: 18px; color: #8a3520; font-size: 14px; }
+.attendance-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.attendance-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.attendance-actions { display: flex; gap: 6px; }
+.score-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-top: 10px; }
+.action-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.payment-actions { align-items: center; flex-wrap: wrap; }
+.payment-actions input { padding: 8px 10px; border: 1px solid var(--line); background: var(--paper); }
+.field textarea { padding: 10px 12px; border: 1px solid var(--line); background: var(--paper); font: inherit; }

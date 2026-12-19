@@ -51,6 +51,10 @@ async function request(path, { method = 'GET', body, authenticated = true } = {}
   if (!response.ok) {
     const error = new Error(payload.message || `The festival API returned ${response.status}.`)
     error.status = response.status
+    if (payload.conflicts) error.conflicts = payload.conflicts
+    if ('currentAllocation' in payload) error.currentAllocation = payload.currentAllocation
+    if ('allocationVersion' in payload) error.allocationVersion = payload.allocationVersion
+    if ('currentRankingVersion' in payload) error.currentRankingVersion = payload.currentRankingVersion
     throw error
   }
   return payload
@@ -71,6 +75,13 @@ function normalizeEvent(event) {
     occupancy: Number(event.occupancy ?? event.registeredCount ?? 0),
     vacancies: Number(event.vacancies ?? Math.max(0, Number(event.capacity) - Number(event.registeredCount || 0))),
     queueSize: Number(event.queueSize || 0),
+    allocation: event.allocation || null,
+    allocationVersion: Number(event.allocationVersion || 0),
+    judgeIds: (event.judgeIds || []).map(String),
+    attendanceOpenedAt: event.attendanceOpenedAt || null,
+    attendanceFinalAt: event.attendanceFinalAt || null,
+    cancelledAt: event.cancelledAt || null,
+    firstResultsPublishedAt: event.firstResultsPublishedAt || null,
   }
 }
 
@@ -168,9 +179,18 @@ export const apiFestivalService = {
       }
     }
 
+    const { venues } = await request('/venues', { authenticated: false })
+    let judgeCompetitions = []
+    if (currentUser?.role === 'Judge') {
+      const response = await request('/judge/competitions')
+      judgeCompetitions = response.competitions || []
+    }
+
     return {
       festival, users, events, teams, invitationsReceived, invitationsSent,
       entries, notices, unreadCount, allowance,
+      venues: venues || [],
+      judgeCompetitions,
       sessionUserId: currentUser?.id || '',
     }
   },
@@ -300,4 +320,174 @@ export const apiFestivalService = {
   async loadClaims(_data, _user, eventCode) {
     return request(`/events/${encodeURIComponent(eventCode)}/claims`)
   },
+  async createVenue(_data, _user, values) {
+    await request('/venues', { method: 'POST', body: values })
+    return this.loadState()
+  },
+
+  async updateVenue(_data, _user, venueId, values) {
+    await request(`/venues/${venueId}`, { method: 'PUT', body: values })
+    return this.loadState()
+  },
+
+  async loadProgram() {
+    return request('/events/program', { authenticated: false })
+  },
+
+  async loadAllocation(_data, _user, eventCode) {
+    return request(`/events/${encodeURIComponent(eventCode)}/allocation`)
+  },
+
+  async allocateEvent(_data, _user, eventCode, values) {
+    const response = await request(`/events/${encodeURIComponent(eventCode)}/allocation`, {
+      method: 'POST',
+      body: values,
+    })
+    return {
+      data: await this.loadState(),
+      allocation: response.allocation,
+      allocationVersion: response.allocationVersion,
+    }
+  },
+
+  async loadJudges() {
+    return request('/users/judges')
+  },
+
+  async assignJudges(_data, _user, eventCode, judgeIds) {
+    await request(`/events/${encodeURIComponent(eventCode)}/judges`, {
+      method: 'PUT',
+      body: { judgeIds },
+    })
+    return this.loadState()
+  },
+
+  async loadAttendance(_data, _user, eventCode) {
+    return request(`/events/${encodeURIComponent(eventCode)}/attendance`)
+  },
+
+  async openAttendance(_data, _user, eventCode) {
+    const attendance = await request(`/events/${encodeURIComponent(eventCode)}/attendance/open`, { method: 'POST' })
+    return { data: await this.loadState(), attendance }
+  },
+
+  async saveAttendance(_data, _user, eventCode, decisions) {
+    const attendance = await request(`/events/${encodeURIComponent(eventCode)}/attendance`, {
+      method: 'PUT',
+      body: { decisions },
+    })
+    return { data: await this.loadState(), attendance }
+  },
+
+  async finaliseAttendance(_data, _user, eventCode) {
+    const attendance = await request(`/events/${encodeURIComponent(eventCode)}/attendance/finalise`, { method: 'POST' })
+    return { data: await this.loadState(), attendance }
+  },
+
+  async submitPayment(_data, _user, entryId, reference) {
+    await request(`/entries/${encodeURIComponent(entryId)}/payments`, {
+      method: 'POST',
+      body: { reference },
+    })
+    return this.loadState()
+  },
+
+  async loadPayments(_data, _user, filters = {}) {
+    const query = new URLSearchParams()
+    if (filters.status) query.set('status', filters.status)
+    if (filters.eventCode) query.set('eventCode', filters.eventCode)
+    return request(`/admin/payments${query.toString() ? `?${query}` : ''}`)
+  },
+
+  async decidePayment(_data, _user, paymentId, decision, reason = '') {
+    await request(`/admin/payments/${encodeURIComponent(paymentId)}/${decision === 'verified' ? 'verify' : 'reject'}`, {
+      method: 'POST',
+      body: decision === 'rejected' ? { reason } : {},
+    })
+    return this.loadState()
+  },
+
+  async payRefundInstallment(_data, _user, entryId, transactionId, amount) {
+    await request(`/admin/entries/${encodeURIComponent(entryId)}/refund-installments`, {
+      method: 'POST',
+      body: { transactionId, amount: Number(amount) },
+    })
+    return this.loadState()
+  },
+
+  async statementLookup(_data, _user, query) {
+    const params = new URLSearchParams()
+    if (query.entryId) params.set('entryId', query.entryId)
+    if (query.reference) params.set('reference', query.reference)
+    return request(`/admin/statement?${params}`)
+  },
+
+  async financialReport(_data, _user, filters = {}) {
+    const query = new URLSearchParams()
+    if (filters.organizerId) query.set('organizerId', filters.organizerId)
+    if (filters.eventCode) query.set('eventCode', filters.eventCode)
+    return request(`/admin/reports${query.toString() ? `?${query}` : ''}`)
+  },
+
+  async cancelEvent(_data, _user, eventCode) {
+    await request(`/events/${encodeURIComponent(eventCode)}/cancel`, { method: 'POST' })
+    return this.loadState()
+  },
+
+  async auditTrace(_data, _user, filters = {}) {
+    const query = new URLSearchParams()
+    if (filters.eventCode) query.set('eventCode', filters.eventCode)
+    if (filters.category) query.set('category', filters.category)
+    return request(`/admin/audit${query.toString() ? `?${query}` : ''}`)
+  },
+
+  async saveDraft(_data, _user, eventCode, entryId, scores) {
+    await request(`/judge/competitions/${encodeURIComponent(eventCode)}/entries/${encodeURIComponent(entryId)}/draft`, {
+      method: 'PUT',
+      body: { scores },
+    })
+    return this.loadState()
+  },
+
+  async submitEvaluation(_data, _user, eventCode, entryId, scores) {
+    await request(`/judge/competitions/${encodeURIComponent(eventCode)}/entries/${encodeURIComponent(entryId)}/submit`, {
+      method: 'POST',
+      body: { scores },
+    })
+    return this.loadState()
+  },
+
+  async publishResults(_data, _user, eventCode) {
+    const response = await request(`/events/${encodeURIComponent(eventCode)}/results/publish`, { method: 'POST' })
+    return { data: await this.loadState(), publication: response.publication }
+  },
+
+  async loadResults(_data, eventCode, version) {
+    const query = version ? `?version=${encodeURIComponent(version)}` : ''
+    return request(`/events/${encodeURIComponent(eventCode)}/results${query}`, { authenticated: false })
+  },
+
+  async submitAppeal(_data, _user, eventCode, criterion, grounds) {
+    await request(`/events/${encodeURIComponent(eventCode)}/appeals`, {
+      method: 'POST',
+      body: { criterion, grounds },
+    })
+    return this.loadState()
+  },
+
+  async loadAppeals(_data, _user, filters = {}) {
+    const query = new URLSearchParams()
+    if (filters.eventCode) query.set('eventCode', filters.eventCode)
+    if (filters.status) query.set('status', filters.status)
+    return request(`/admin/appeals${query.toString() ? `?${query}` : ''}`)
+  },
+
+  async ruleAppeal(_data, _user, appealId, values) {
+    await request(`/admin/appeals/${encodeURIComponent(appealId)}/rule`, {
+      method: 'POST',
+      body: values,
+    })
+    return this.loadState()
+  },
+
 }

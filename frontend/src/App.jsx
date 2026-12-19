@@ -19,6 +19,17 @@ import ParticipantDashboard from './pages/ParticipantDashboard'
 import Register from './pages/Register'
 import Signin from './pages/Signin'
 import Users from './pages/Users'
+import Program from './pages/Program'
+import MySchedule from './pages/MySchedule'
+import Results from './pages/Results'
+import EventAllocation from './pages/EventAllocation'
+import EventAttendance from './pages/EventAttendance'
+import EventResults from './pages/EventResults'
+import JudgeDashboard from './pages/JudgeDashboard'
+import AdminVenues from './pages/AdminVenues'
+import AdminPayments from './pages/AdminPayments'
+import AdminAppeals from './pages/AdminAppeals'
+import AdminReports from './pages/AdminReports'
 import './App.css'
 
 const activeService = import.meta.env.VITE_DATA_SOURCE === 'mock' ? festivalService : apiFestivalService
@@ -32,18 +43,30 @@ export default function App() {
     <Route index element={<Home />} />
     <Route path="events" element={<Events />} />
     <Route path="events/:code" element={<EventDetails />} />
+    <Route path="program" element={<Program />} />
+    <Route path="results" element={<Results />} />
+    <Route path="results/:code" element={<Results />} />
     <Route path="sign-in" element={<Signin />} />
     <Route path="register" element={<Register />} />
     <Route path="participant-dashboard" element={<ParticipantDashboard />} />
     <Route path="my-teams" element={<MyTeams />} />
     <Route path="invitations" element={<Invitations />} />
     <Route path="my-entries" element={<MyEntries />} />
+    <Route path="my-schedule" element={<MySchedule />} />
     <Route path="notices" element={<Notices />} />
     <Route path="my-profile" element={<MyProfile />} />
     <Route path="organizer-dashboard" element={<OrganizerDashboard />} />
     <Route path="manage-events" element={<EventManagement />} />
     <Route path="manage-events/:code/claims" element={<EventClaims />} />
+    <Route path="manage-events/:code/allocation" element={<EventAllocation />} />
+    <Route path="manage-events/:code/attendance" element={<EventAttendance />} />
+    <Route path="manage-events/:code/results" element={<EventResults />} />
+    <Route path="judging" element={<JudgeDashboard />} />
     <Route path="admin-dashboard" element={<AdminDashboard />} />
+    <Route path="admin/venues" element={<AdminVenues />} />
+    <Route path="admin/payments" element={<AdminPayments />} />
+    <Route path="admin/appeals" element={<AdminAppeals />} />
+    <Route path="admin/reports" element={<AdminReports />} />
     <Route path="users" element={<Users />} />
     <Route path="*" element={<NotFound />} />
   </Route></Routes></AppProvider></BrowserRouter>

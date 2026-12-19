@@ -29,6 +29,14 @@ const entrySchema = new mongoose.Schema({
   withdrawnAt: { type: Date, default: null },
   withdrawnById: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   withdrawalReason: { type: String, default: '', trim: true, maxlength: 500 },
+  // Task 3: attendance decision per confirmed member, once attendance opens.
+  attendance: {
+    type: [new mongoose.Schema({
+      userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+      present: { type: Boolean, default: null },
+    }, { _id: false })],
+    default: [],
+  },
 }, { timestamps: true })
 
 entrySchema.index({ eventId: 1, status: 1, sequence: 1 })

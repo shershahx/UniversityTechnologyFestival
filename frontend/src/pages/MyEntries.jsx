@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useFestival } from '../data/AppContext'
 import { formatInstant } from '../data/rules'
 import { EmptyState, EntryStatusTag, FestivalClock, FormError, PageHeading, RestrictionPanel } from '../components/UI'
+import { StatementBlock } from '../components/Statement'
 
 function EntryRow({ entry }) {
   const { data, user, withdrawEntry, say } = useFestival()
@@ -28,6 +29,11 @@ function EntryRow({ entry }) {
         {entry.withdrawnAt ? ` · Withdrawn ${formatInstant(entry.withdrawnAt)}` : ''}
         {entry.withdrawalReason ? ` · Reason: ${entry.withdrawalReason}` : ''}
       </small>
+      {entry.standing && (entry.standing.qualified
+        ? <small>Team qualified for evaluation.</small>
+        : <small>{entry.standing.exclusionReason}</small>)}
+      <StatementBlock entry={entry} statement={entry.statement}
+        canPay={entry.status === 'confirmed' && entry.captainId === user.id} />
       <FormError>{error}</FormError>
     </div>
     <EntryStatusTag status={entry.status} />

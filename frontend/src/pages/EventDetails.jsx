@@ -79,6 +79,14 @@ export default function EventDetails() {
         <div><dt>Registration opens</dt><dd>{formatDateTime(event.opening)}</dd></div>
         <div><dt>Registration closes</dt><dd>{formatDateTime(event.closing)}</dd></div>
         <div><dt>Current registration state</dt><dd><StateTag event={event} clock={data.festival.clock} /></dd></div>
+        <div><dt>Session</dt><dd>{event.cancelledAt
+          ? 'Cancelled'
+          : event.allocation
+            ? `${event.allocation.day} · ${event.allocation.start}-${event.allocation.end} · Venue ${event.allocation.venueCode}`
+            : 'Unscheduled — awaiting allocation'}</dd></div>
+        {event.format === 'Competition' && <div><dt>Results</dt><dd>
+          <Link to={`/results/${event.code}`}>View published results</Link>
+        </dd></div>}
       </dl></aside>
     </div>
   </>

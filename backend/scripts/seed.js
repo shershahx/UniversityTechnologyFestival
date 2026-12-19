@@ -12,7 +12,9 @@ const requiredSeedUsers = [
   { key: 'ORGANIZER_1', role: 'Organizer', university: 'National University of Sciences', division: '' },
   { key: 'ORGANIZER_2', role: 'Organizer', university: 'Lahore Institute of Technology', division: '' },
 ]
-const optionalJudge = { key: 'JUDGE', role: 'Judge', university: 'University Technology Festival', division: '' }
+const seedJudges = [1, 2, 3].map((number) => ({
+  key: `JUDGE${number}`, role: 'Judge', university: 'University Technology Festival', division: '',
+}))
 const seedParticipant = { key: 'PARTICIPANT', role: 'Participant', university: 'University of Lahore', division: 'B' }
 
 const seedEvents = [
@@ -57,7 +59,8 @@ async function seed() {
     const admin = await seedUser(requiredSeedUsers[0])
     const organizerOne = await seedUser(requiredSeedUsers[1])
     const organizerTwo = await seedUser(requiredSeedUsers[2])
-    const judge = await seedUser(optionalJudge, false)
+    const judges = []
+    for (const judgeConfig of seedJudges) judges.push(await seedUser(judgeConfig))
     const participant = await seedUser(seedParticipant)
     const owners = { ORGANIZER_1: organizerOne, ORGANIZER_2: organizerTwo }
 
@@ -88,7 +91,7 @@ async function seed() {
       )
     }
 
-    console.log(`Festival seed complete. Admin: ${admin.email}; organizers: ${organizerOne.email}, ${organizerTwo.email}; participant: ${participant.email}${judge ? `; judge: ${judge.email}` : ''}.`)
+    console.log(`Festival seed complete. Admin: ${admin.email}; organizers: ${organizerOne.email}, ${organizerTwo.email}; participant: ${participant.email}; judges: ${judges.map((judge) => judge.email).join(', ')}.`)
   } finally {
     const mongoose = require('mongoose')
     await mongoose.disconnect()

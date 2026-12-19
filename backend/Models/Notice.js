@@ -10,6 +10,11 @@ const NOTICE_TYPES = [
   'entry_promoted',
   'entry_withdrawn',
   'entry_expired',
+  'event_scheduled',
+  'event_moved',
+  'event_cancelled',
+  'results_published',
+  'appeal_ruled',
 ]
 
 // Times are festival-clock times: the festival clock governs all activity.

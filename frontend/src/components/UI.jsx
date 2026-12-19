@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ENTRY_STATUS_LABELS, eventState, formatDateTime, formatPKR } from '../data/rules'
-
+import { useFestival } from '../data/AppContext'
 
 export function PageHeading({ eyebrow, title, description, action }) {
   return <div className="page-heading"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1>{description && <p className="page-description">{description}</p>}</div>{action && <div className="heading-action">{action}</div>}</div>
@@ -23,13 +23,18 @@ export function StateTag({ event, clock }) {
   return <span className={`state-tag state-${state.toLowerCase()}`}>{state}</span>
 }
 
-export function EventCard({ event, clock, organizer, myEntry = null, compact = false }) {
+export function EventCard({ event, clock, organizer, compact = false }) {
+  const { data, user } = useFestival()
+  const myEntry = user?.role === 'Participant'
+    ? (data.entries || []).find((entry) => entry.eventId === event.id
+      && ['confirmed', 'waiting'].includes(entry.status))
+    : null
   return <article className={`event-card ${compact ? 'event-card-compact' : ''}`}>
     <div className="event-card-top"><span className="event-code">{event.code}</span><StateTag event={event} clock={clock} /></div>
     <h3><Link to={`/events/${event.code}`}>{event.title}</Link></h3>
     {!compact && <p className="event-description">{event.description}</p>}
     {myEntry && <p className="entry-status-line">Your status: <EntryStatusTag status={myEntry.status} /></p>}
-    <div className="event-meta"><span>{event.format}</span><span>{formatPKR(event.fee)}</span><span>{event.vacancies ?? event.capacity} vacancies</span><span>Queue {event.queueSize ?? 0}</span><span>Closes {formatDateTime(event.closing, { year: undefined })}</span></div>
+    <div className="event-meta"><span>{event.format}</span><span>{formatPKR(event.fee)}</span><span>{event.vacancies ?? event.capacity} vacancies</span><span>Queue {event.queueSize ?? 0}</span><span>Closes {formatDateTime(event.closing, { year: undefined })}</span><span>{event.cancelledAt ? 'Cancelled' : event.allocation ? `${event.allocation.day} ${event.allocation.start}-${event.allocation.end} · ${event.allocation.venueCode}` : 'Unscheduled'}</span></div>
     {organizer && <p className="event-owner">Hosted by {organizer}</p>}
     <Link className="text-link" to={`/events/${event.code}`}>View event <span aria-hidden="true">→</span></Link>
   </article>
